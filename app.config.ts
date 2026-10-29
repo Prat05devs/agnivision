@@ -77,7 +77,7 @@ const config: ExpoConfig = {
     bundleIdentifier: "live.agnivision.app",
     // TestFlight already holds builds 1 and 2; App Store Connect rejects a reused
     // build number, so this must increment on every upload.
-    buildNumber: "4",
+    buildNumber: "6",
     icon: appIcon,
     requireFullScreen: true,
     infoPlist: {
@@ -91,6 +91,19 @@ const config: ExpoConfig = {
       NSLocationAlwaysAndWhenInUseUsageDescription:
         "AgniVision.live uses a coarse background location to check for nearby satellite detections when proximity alerts are enabled.",
       UIBackgroundModes: ["location", "remote-notification"],
+      // iOS 27 terminates apps at launch unless they adopt the UIScene lifecycle;
+      // ios/Agnivision/AppDelegate.swift defines the SceneDelegate this names.
+      UIApplicationSceneManifest: {
+        UIApplicationSupportsMultipleScenes: false,
+        UISceneConfigurations: {
+          UIWindowSceneSessionRoleApplication: [
+            {
+              UISceneConfigurationName: "Default Configuration",
+              UISceneDelegateClassName: "$(PRODUCT_MODULE_NAME).SceneDelegate",
+            },
+          ],
+        },
+      },
     },
   },
   android: {
