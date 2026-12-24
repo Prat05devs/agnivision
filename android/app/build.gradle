@@ -1,6 +1,11 @@
 apply plugin: "com.android.application"
 apply plugin: "org.jetbrains.kotlin.android"
 apply plugin: "com.facebook.react"
+// FCM push tokens need the Firebase config registered for live.agnivision.ck. The
+// file is git-ignored, so the build stays usable without it (local alerts only).
+if (file("google-services.json").exists()) {
+    apply plugin: "com.google.gms.google-services"
+}
 
 def projectRoot = rootDir.getAbsoluteFile().getParentFile().getAbsolutePath()
 
@@ -87,12 +92,12 @@ android {
     buildToolsVersion rootProject.ext.buildToolsVersion
     compileSdk rootProject.ext.compileSdkVersion
 
-    namespace 'live.agnivision.app'
+    namespace 'live.agnivision.ck'
     defaultConfig {
-        applicationId 'live.agnivision.app'
+        applicationId 'live.agnivision.ck'
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 4
+        versionCode 5
         versionName "1.0.0"
         manifestPlaceholders = [
             GOOGLE_MAPS_API_KEY_ANDROID: findProperty("GOOGLE_MAPS_API_KEY_ANDROID") ?: System.getenv("GOOGLE_MAPS_API_KEY_ANDROID") ?: ""

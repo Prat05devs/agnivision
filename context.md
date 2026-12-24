@@ -30,7 +30,7 @@ legal pages; do not invent values for them.
 | Product name (launcher + store) | **AgniVision** |
 | Brand / wordmark used in-app | **AgniVision.live** |
 | Official website | `https://agnivision.live` |
-| Android package | `live.agnivision.app` |
+| Android package | `live.agnivision.ck` |
 | iOS bundle identifier | `live.agnivision.app` |
 | Version | 1.0.0 (Android versionCode 2) |
 | Deep-link scheme | `agnivision://` |

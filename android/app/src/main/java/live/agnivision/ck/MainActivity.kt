@@ -1,4 +1,4 @@
-package live.agnivision.app
+package live.agnivision.ck
 
 import android.os.Build
 import android.os.Bundle

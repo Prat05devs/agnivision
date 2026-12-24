@@ -18,6 +18,7 @@ for (let left = 0; left < googleCredentials.length; left += 1) {
   }
 }
 const mapsConfigured = Boolean(androidMapsKey && iosMapsKey);
+const EAS_PROJECT_ID = "640580aa-59fc-42f2-8b46-4e7468aff56c"; // @wtsolutions5/agnivision
 const appIcon = "./public/Agnivision_App_Icon_Pack/expo/icon.png";
 const androidAdaptiveIcon = "./public/Agnivision_App_Icon_Pack/expo/adaptive-icon-foreground.png";
 // Native projects inject platform keys directly. Keeping keys in plugin options
@@ -107,8 +108,8 @@ const config: ExpoConfig = {
     },
   },
   android: {
-    package: "live.agnivision.app",
-    versionCode: 4,
+    package: "live.agnivision.ck",
+    versionCode: 5,
     adaptiveIcon: {
       foregroundImage: androidAdaptiveIcon,
       backgroundColor: "#0D121C",
@@ -132,7 +133,10 @@ const config: ExpoConfig = {
     placesApiUrl: process.env.EXPO_PUBLIC_PLACES_API_URL,
     detectionAreaApiUrl: process.env.EXPO_PUBLIC_DETECTION_AREA_API_URL,
     googleMapsConfigured: mapsConfigured,
-    easProjectId: process.env.EXPO_PUBLIC_EAS_PROJECT_ID,
+    easProjectId: process.env.EXPO_PUBLIC_EAS_PROJECT_ID ?? EAS_PROJECT_ID,
+    // EAS CLI and expo-notifications read the project from extra.eas.projectId. The
+    // ID is a public identifier, not a credential, so it lives in source control.
+    eas: { projectId: EAS_PROJECT_ID },
   },
 };
 
