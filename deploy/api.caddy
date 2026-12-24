@@ -1,0 +1,13 @@
+# The AgniVision API on the shared Caddy proxy. Install or update it with:
+#   server add-site api.agnivision.live /opt/apps/agnivision/deploy/api.caddy
+# The HTTPS certificate is issued on the first visit once DNS points here.
+
+api.agnivision.live {
+	log
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+	reverse_proxy agnivision-api:8080
+}

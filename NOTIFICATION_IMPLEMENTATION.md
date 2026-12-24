@@ -4,7 +4,7 @@
 
 The notification system does not use Google Maps or either Maps API key. Google Maps is only a future presentation surface. Matching uses coordinates already held by the app and the existing normalized NASA FIRMS dataset. Notification taps currently open loaded detection details, or Activity when the referenced detection is no longer in the five-day local dataset.
 
-Remote delivery uses `expo-notifications`, which provides one client API for Android FCM and iOS APNs through Expo Push Service. Registrations, preferences, watched destinations, coarse last-known locations, deduplication state, rolling caps, cooldowns, delivery tickets, and inbox entries are stored in Redis through its REST API.
+Remote delivery uses `expo-notifications`, which provides one client API for Android FCM and iOS APNs through Expo Push Service. Registrations, preferences, watched destinations, coarse last-known locations, deduplication state, rolling caps, cooldowns, delivery tickets, and inbox entries are stored in Redis ([api/_redis.ts](api/_redis.ts)): over TCP when `REDIS_URL` is set, otherwise through Upstash's REST API.
 
 ## Implemented behavior
 
@@ -23,6 +23,24 @@ Remote delivery uses `expo-notifications`, which provides one client API for And
 - Weekly digests wait for seven stored daily totals and are delivered Monday around 8 AM device-local time.
 - Six consecutive ten-minute FIRMS failures produce one calm data-status notice for opted-in users.
 - Expo delivery receipts are checked and invalid device tokens are retired.
+
+## Production deployment
+
+The notification API runs on the shared DigitalOcean droplet (`143.110.247.102`), the same way Pahad Pulse does, from [compose.production.yaml](compose.production.yaml):
+
+| Piece | Where |
+|---|---|
+| API | `/opt/apps/agnivision`, Compose project `agnivision`, reached by Caddy as `agnivision-api:8080` on `edge` |
+| Redis | The project's own `redis:7-alpine` container, append-only persistence in the `agnivision_redis_data` volume, on the internal `data` network only |
+| Dispatch | The `dispatcher` container calls `/api/notification-dispatch` every 10 minutes over the project network |
+| Proxy | Shared Caddy: `api.agnivision.live` → `agnivision-api:8080`, from [deploy/api.caddy](deploy/api.caddy) |
+| Secrets | `/opt/apps/agnivision/.env` (mode 600): `COMPOSE_FILE`, `COMPOSE_PROJECT_NAME`, `CRON_SECRET`, `FIRMS_MAP_KEY`, `GOOGLE_PLACES_API_KEY`, optional `EXPO_ACCESS_TOKEN` |
+| DNS | GoDaddy: `A api` → `143.110.247.102` |
+| App | Builds set `EXPO_PUBLIC_NOTIFICATION_API_URL=https://api.agnivision.live/api` |
+
+Release: push, then `ssh deploy@143.110.247.102` and `server deploy /opt/apps/agnivision`. Logs: `cd /opt/apps/agnivision && docker compose logs -f --tail 100 api dispatcher`.
+
+Android push uses Firebase project `agnivision-d2526` (`android/app/google-services.json`, git-ignored) and the FCM V1 service-account key stored on EAS for `live.agnivision.ck` (Expo project `@wtsolutions5/agnivision`).
 
 ## External prerequisites
 

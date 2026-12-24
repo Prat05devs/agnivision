@@ -1,0 +1,98 @@
+# Production: the AgniVision API on the shared DigitalOcean droplet, behind the shared Caddy
+# proxy, the same way Pahad Pulse runs. The server's .env selects this file with
+# COMPOSE_FILE=compose.production.yaml and COMPOSE_PROJECT_NAME=agnivision.
+#
+# Install or update with `server deploy /opt/apps/agnivision`; route the domain once with
+# `server add-site api.agnivision.live /opt/apps/agnivision/deploy/api.caddy`.
+#
+# Redis is this project's own container, on an internal network with no route to the
+# internet; no ports are published, so it needs no password or TLS. The only contact with
+# the shared services is Caddy reaching the API as `agnivision-api:8080` on `edge`.
+#
+# The droplet has 2 GB shared with other apps, so every service carries a memory cap.
+
+services:
+  api:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      PORT: '8080'
+      REDIS_URL: redis://redis:6379
+      # Caddy appends the real client address; the rate limiter keys on it.
+      TRUST_PROXY: 'true'
+      # Node gives each address only 250 ms before trying the next (Happy Eyeballs). From
+      # Bangalore that is shorter than the round trip to NASA FIRMS, so fetches failed with
+      # ETIMEDOUT. Pahad Pulse hit this on the same droplet.
+      NODE_OPTIONS: --network-family-autoselection-attempt-timeout=2000
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      # The slim image has no curl or wget; a TCP connect proves the server is listening.
+      test: ['CMD', 'node', '-e', "require('net').connect(8080,'127.0.0.1').on('connect',()=>process.exit(0)).on('error',()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+    mem_limit: 384m
+    networks:
+      default: {}
+      data: {}
+      edge:
+        aliases: [agnivision-api]
+    logging:
+      driver: json-file
+      options: { max-size: '20m', max-file: '10' }
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    # Append-only persistence so device registrations survive restarts. noeviction: when
+    # full, writes fail loudly instead of silently dropping registrations or dedupe state.
+    command: ['redis-server', '--appendonly', 'yes', '--maxmemory', '64mb', '--maxmemory-policy', 'noeviction']
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    mem_limit: 96m
+    networks: [data]
+    logging:
+      driver: json-file
+      options: { max-size: '10m', max-file: '3' }
+
+  # Runs notification dispatch every 10 minutes by calling the API over the project's own
+  # network, so no host crontab or external scheduler is needed.
+  dispatcher:
+    image: busybox:1.37
+    restart: unless-stopped
+    env_file: .env
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        sleep 60
+        while true; do
+          wget -q -O - -T 280 --header "Authorization: Bearer $$CRON_SECRET" http://api:8080/api/notification-dispatch || echo 'dispatch failed' >&2
+          echo
+          sleep 600
+        done
+    depends_on:
+      api:
+        condition: service_healthy
+    mem_limit: 16m
+    networks: [default]
+    logging:
+      driver: json-file
+      options: { max-size: '10m', max-file: '3' }
+
+networks:
+  data: { internal: true }
+  edge: { external: true }
+
+volumes:
+  redis_data:

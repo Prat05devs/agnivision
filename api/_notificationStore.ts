@@ -7,6 +7,7 @@ import type {
   NotificationPreferences,
   WatchedDestination,
 } from "../src/types/notification";
+import { redisTransport } from "./_redis";
 
 const KEY_PREFIX = "agnivision:notifications";
 
@@ -23,33 +24,12 @@ export type DeviceRecord = {
   updatedAtUtc: string;
 };
 
-type RedisResponse<T> = { result: T; error?: string };
-
-function redisConfig() {
-  const url = process.env.UPSTASH_REDIS_REST_URL ?? process.env.KV_REST_API_URL;
-  const token = process.env.UPSTASH_REDIS_REST_TOKEN ?? process.env.KV_REST_API_TOKEN;
-  if (!url || !token) {
+async function command<T>(...args: Array<string | number>) {
+  const transport = redisTransport();
+  if (!transport) {
     throw new Error("Notification storage is not configured.");
   }
-  return { url: url.replace(/\/$/, ""), token };
-}
-
-async function command<T>(...args: Array<string | number>) {
-  const { url, token } = redisConfig();
-  const response = await fetch(url, {
-    signal: AbortSignal.timeout(10_000),
-    method: "POST",
-    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-    body: JSON.stringify(args),
-  });
-  if (!response.ok) {
-    throw new Error(`Notification storage returned HTTP ${response.status}.`);
-  }
-  const payload = (await response.json()) as RedisResponse<T>;
-  if (payload.error) {
-    throw new Error(payload.error);
-  }
-  return payload.result;
+  return transport<T>(args);
 }
 
 const deviceKey = (id: string) => `${KEY_PREFIX}:device:${id}`;
